@@ -4,18 +4,18 @@
 
 ## 🚀 Features
 
-- ✅ Supports MySQL, PostgreSQL, Oracle, SQLite, and more  
-- ✅ Built‑in Druid/HikariCP connection pools  
-- ✅ ActiveRecord ORM + generic Row mode  
-- ✅ Enjoy SQL template management (#namespace/#sql/#para)  
-- ✅ Read‑write splitting (automatic master‑slave routing)  
-- ✅ Batch Save/Update/Delete  
-- ✅ Flexible transactions (Db.tx, declarative Tx)  
-- ✅ SQL execution statistics (LiteSqlStatementStat)  
-- ✅ Guava Striped locks for concurrency control  
-- ✅ Multi‑data source & sharding support  
-- ✅ Spring Boot integration / JUnit testing  
-- ✅ Native Ehcache & Redis caching integration  
+- ✅ Supports MySQL, PostgreSQL, Oracle, SQLite, and more
+- ✅ Built‑in Druid/HikariCP connection pools
+- ✅ ActiveRecord ORM + generic Row mode
+- ✅ Enjoy SQL template management (#namespace/#sql/#para)
+- ✅ Read‑write splitting (automatic master‑slave routing)
+- ✅ Batch Save/Update/Delete
+- ✅ Flexible transactions (Db.tx, declarative Tx)
+- ✅ SQL execution statistics (LiteSqlStatementStat)
+- ✅ Guava Striped locks for concurrency control
+- ✅ Multi‑data source & sharding support
+- ✅ Spring Boot integration / JUnit testing
+- ✅ Native Ehcache & Redis caching integration
 
 ---
 
@@ -243,7 +243,7 @@ public void testFind() {
 
 ## 📖 Documentation & Links
 
-- GitHub: https://github.com/litongjava/java-db  
+- GitHub: https://github.com/io-nexus/java-db
 - Document : https://tio-boot.cn/zh/java-db/01.html
 ---
 

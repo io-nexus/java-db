@@ -262,7 +262,7 @@ public void testFind() {
 
 ## 📖 文档 & 链接
 
-- GitHub：https://github.com/litongjava/java-db
+- GitHub：https://github.com/io-nexus/java-db
 - Document https://tio-boot.cn/zh/java-db/01.html
 
 ---

@@ -6,7 +6,7 @@
   <packaging>jar</packaging>
   <name>Java Database</name>
   <description>Java Database</description>
-  <url>https://github.com/litongjava/java-db</url>
+  <url>https://github.com/io-nexus/java-db</url>
 
   <properties>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
@@ -179,9 +179,9 @@
   </developers>
 
   <scm>
-    <connection>scm:git:git@github.com:litongjava/java-db.git</connection>
-    <developerConnection>scm:git:git@github.com:litongjava/java-db.git</developerConnection>
-    <url>git@github.com:litongjava/java-db.git</url>
+    <connection>scm:git:git@github.com:io-nexus/java-db.git</connection>
+    <developerConnection>scm:git:git@github.com:io-nexus/java-db.git</developerConnection>
+    <url>git@github.com:io-nexus/java-db.git</url>
   </scm>
 
   <distributionManagement>
