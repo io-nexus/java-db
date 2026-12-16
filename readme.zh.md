@@ -185,6 +185,25 @@ Db.tx(() -> {
 });
 ```
 
+### 复用一条 JDBC 写连接
+
+`nexus.io.db.utils.JdbcSingleWriter` 适合 SQLite 这类同一时间只能有一个写事务的数据库。每个服务实例持有一个 writer，首次写入时才连接，不需要初始化 ActiveRecord、连接池或后台线程。应用提供 JDBC 驱动。如果本地 1.6.3 的 JAR 还没有该类，请在当前源码下用 JDK 8 执行 `mvn install -Dgpg.skip -Dtest=JdbcSingleWriterTest,JdbcZlibChunksTest`。
+
+```java
+try (JdbcSingleWriter writer = new JdbcSingleWriter(() -> DriverManager.getConnection(url))) {
+  for (String message : messages) {
+    writer.execute(c -> {
+      try (PreparedStatement insert = c.prepareStatement("INSERT INTO events(message) VALUES (?)")) {
+        insert.setString(1, message);
+        insert.executeUpdate();
+      }
+    });
+  }
+}
+```
+
+查询走独立连接。回调内关闭语句，显式事务提交成功后恢复自动提交。异常直接抛出，writer 会尝试回滚未结束的 JDBC 事务并丢弃连接；已提交的写入不会撤销，也不会自动重试。不要保存连接引用、改变会话配置或嵌套调用 writer。`close()` 等待正在执行的回调结束，此后拒绝写入。
+
 ### 读写分离
 
 ```java

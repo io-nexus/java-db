@@ -27,7 +27,7 @@
 <dependency>
   <groupId>nexus.io</groupId>
   <artifactId>java-db</artifactId>
-  <version>1.5.9</version>
+  <version>1.6.3</version>
 </dependency>
 <dependency>
   <groupId>mysql</groupId>
@@ -165,6 +165,25 @@ Db.tx(() -> {
   return true;
 });
 ```
+
+### Serialized JDBC writes
+
+`nexus.io.db.utils.JdbcSingleWriter` reuses one dedicated auto-commit connection for short writes, for example to SQLite. Keep one writer for the lifetime of the service, not one per request. It needs a JDBC driver, not ActiveRecord, a pool or a background thread. If your 1.6.3 JAR lacks the class, build this checkout with JDK 8 using `mvn install -Dgpg.skip -Dtest=JdbcSingleWriterTest,JdbcZlibChunksTest`.
+
+```java
+try (JdbcSingleWriter writer = new JdbcSingleWriter(() -> DriverManager.getConnection(url))) {
+  for (String message : messages) {
+    writer.execute(c -> {
+      try (PreparedStatement insert = c.prepareStatement("INSERT INTO events(message) VALUES (?)")) {
+        insert.setString(1, message);
+        insert.executeUpdate();
+      }
+    });
+  }
+}
+```
+
+Keep reads on separate connections. Close statements in the callback, finish explicit transactions and restore auto-commit **after success**. Let failures escape: pending JDBC transactions are rolled back and the connection discarded. A commit may already have succeeded; work is never retried. Do not retain the connection, change session settings or reenter the writer. `close()` waits for active work and prevents further writes.
 
 ### Read‑Write Splitting
 
