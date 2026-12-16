@@ -27,7 +27,7 @@
 <dependency>
   <groupId>nexus.io</groupId>
   <artifactId>java-db</artifactId>
-  <version>1.5.9</version>
+  <version>1.6.3</version>
 </dependency>
 <dependency>
   <groupId>mysql</groupId>
@@ -196,6 +196,37 @@ Db.use("main").update(...);          // 强制写库
 
 ```java
 Lite.querySqlStatementStats();
+```
+
+### 用 JDBC 分块保存大文件或长文本
+
+`nexus.io.db.utils.JdbcZlibChunks`（1.6.3 起）只依赖 JDK 的 JDBC 和 zlib，不需要初始化 ActiveRecord、`Lite` 或连接池。应用自行提供数据库驱动。以下示例假定 `parts` 表有 `id`、`seq`、`data` 三列，主键 `(id, seq)`，`data` 为非空 BLOB。
+
+在调用方已有的事务内写入，先绑定业务键。`source` 是 `InputStream`，`buffer` 在流关闭前不能复用。关闭压缩流才会写完尾块。主记录和全部块都成功后再提交，任何异常都要回滚。
+
+```java
+byte[] buffer = new byte[65536];
+try (PreparedStatement insert = db.prepareStatement("INSERT INTO parts(id,seq,data) VALUES (?,?,?)")) {
+  insert.setString(1, id);
+  try (OutputStream out = JdbcZlibChunks.deflate(JdbcZlibChunks.inserts(insert, 2, 3), buffer)) {
+    byte[] input = new byte[8192];
+    int count;
+    while ((count = source.read(input)) != -1) out.write(input, 0, count);
+  }
+}
+```
+
+每组从序号 0 开始，所有块合起来是一个 zlib 流，不能逐块单独解压。读时将游标停在第一行之前，按顺序返回序号和数据两列。读到 EOF 才完成校验；如果调用方提前关闭，不能据此判断数据完整。JDBC 资源仍由调用方关闭。
+
+```java
+try (PreparedStatement query = db.prepareStatement("SELECT seq,data FROM parts WHERE id=? ORDER BY seq")) {
+  query.setString(1, id);
+  try (ResultSet rows = query.executeQuery(); InputStream in = JdbcZlibChunks.inflate(rows)) {
+    byte[] output = new byte[8192];
+    int count;
+    while ((count = in.read(output)) != -1) destination.write(output, 0, count);
+  }
+}
 ```
 
 ---
