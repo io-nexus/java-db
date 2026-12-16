@@ -112,6 +112,31 @@ public class JdbcZlibChunksTest {
     } catch (IOException expected) { assertNotNull(expected.getMessage()); }
   }
 
+  @Test public void sqliteStoresOnlyTheValidPrefixEvenAfterFullAndOffsetWrites() throws Exception {
+    byte[] block = new byte[65536];
+    new Random(23).nextBytes(block);
+    try (PreparedStatement insert = db.prepareStatement("INSERT INTO parts VALUES ('a',?1,"
+        + "CASE WHEN length(?2)=?3 THEN ?2 ELSE substr(?2,1,?3) END)")) {
+      OutputStream sink = JdbcZlibChunks.inserts(insert, 1, 2, 3);
+      sink.write(block);
+      sink.write(block, 0, 8192);
+      sink.write(block, 0, 1);
+      sink.write(block, 0, 0);
+      sink.write(block, 5, 23000);
+      sink.write(block, 0, block.length - 1);
+    }
+    try (ResultSet rows = sql.executeQuery("SELECT seq, data FROM parts ORDER BY seq")) {
+      int seq = 0;
+      for (int length : new int[]{65536, 8192, 1, 23000, 65535}) {
+        int offset = length == 23000 ? 5 : 0;
+        assertTrue(rows.next());
+        assertEquals(seq++, rows.getInt(1));
+        assertArrayEquals(Arrays.copyOfRange(block, offset, offset + length), rows.getBytes(2));
+      }
+      assertFalse(rows.next());
+    }
+  }
+
   @Test public void failedInsertLeavesRollbackToCaller() throws Exception {
     db.setAutoCommit(false);
     try (PreparedStatement insert = db.prepareStatement("INSERT INTO parts VALUES ('a',?,?)")) {

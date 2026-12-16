@@ -20,6 +20,16 @@ public final class JdbcZlibChunks {
 
   /** Each nonempty write inserts one row, numbered from zero. Bind the other parameters first. */
   public static OutputStream inserts(PreparedStatement insert, int sequenceIndex, int dataIndex) {
+    return inserts(insert, sequenceIndex, dataIndex, 0);
+  }
+
+  /**
+   * Also bind the valid byte count. The SQL must store only that prefix, e.g. SQLite
+   * substr(?3,1,?4) for dataIndex=3 and lengthIndex=4. For large prefixes the driver
+   * sees the entire scratch array; use only with a trusted local database and private buffers.
+   * A zero lengthIndex selects the exact-array binding of the three-argument overload.
+   */
+  public static OutputStream inserts(PreparedStatement insert, int sequenceIndex, int dataIndex, int lengthIndex) {
     return new OutputStream() {
       private int sequence;
 
@@ -32,7 +42,10 @@ public final class JdbcZlibChunks {
         if (length == 0) return;
         try {
           insert.setInt(sequenceIndex, sequence);
-          insert.setBytes(dataIndex, length == bytes.length ? bytes : Arrays.copyOfRange(bytes, offset, offset + length));
+          // Small tails are cheaper to copy than to pass a mostly empty buffer through JDBC.
+          boolean prefix = lengthIndex != 0 && offset == 0 && length >= 8192 && length >= bytes.length / 8;
+          insert.setBytes(dataIndex, length == bytes.length || prefix ? bytes : Arrays.copyOfRange(bytes, offset, offset + length));
+          if (lengthIndex != 0) insert.setInt(lengthIndex, length);
           if (insert.executeUpdate() != 1) throw new IOException("Expected one inserted chunk");
           sequence++;
         } catch (SQLException e) {
