@@ -137,6 +137,41 @@ public class JdbcZlibChunksTest {
     }
   }
 
+  @Test public void stagedBlocksBorrowOnlyTheTailAndRoundTripAfterTheSourceChanges() throws Exception {
+    byte[] buffer = new byte[4096];
+    for (int size : new int[]{0, 1234, 19000}) {
+      byte[] input = new byte[size];
+      new Random(17).nextBytes(input);
+      byte[] expected = input.clone();
+      JdbcZlibChunks.Writer staged = JdbcZlibChunks.stage(buffer, out -> out.write(input));
+      Arrays.fill(input, (byte) 0);
+      staged.writeTo(new OutputStream() {
+        @Override public void write(int b) { fail(); }
+        @Override public void write(byte[] bytes, int offset, int length) {
+          if (length == buffer.length) assertNotSame(buffer, bytes);
+          else assertSame(buffer, bytes);
+        }
+      });
+      try (PreparedStatement insert = db.prepareStatement("INSERT INTO parts VALUES (?,?,?)")) {
+        insert.setString(1, String.valueOf(size));
+        staged.writeTo(JdbcZlibChunks.inserts(insert, 2, 3));
+      }
+      Arrays.fill(buffer, (byte) 0);
+      try (ResultSet rows = sql.executeQuery("SELECT seq,data FROM parts WHERE id='" + size + "' ORDER BY seq");
+          InputStream in = JdbcZlibChunks.inflate(rows)) {
+        assertArrayEquals(expected, read(in));
+      }
+    }
+  }
+
+  @Test public void stagingPropagatesSourceFailuresBeforeAnyInsert() throws Exception {
+    IOException failure = new IOException("source");
+    try {
+      JdbcZlibChunks.stage(new byte[32], out -> { out.write(42); throw failure; });
+      fail();
+    } catch (IOException expected) { assertSame(failure, expected); }
+  }
+
   @Test public void failedInsertLeavesRollbackToCaller() throws Exception {
     db.setAutoCommit(false);
     try (PreparedStatement insert = db.prepareStatement("INSERT INTO parts VALUES ('a',?,?)")) {

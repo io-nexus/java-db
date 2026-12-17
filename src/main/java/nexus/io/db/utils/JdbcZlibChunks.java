@@ -7,6 +7,7 @@ import java.io.OutputStream;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.zip.DataFormatException;
 import java.util.zip.Deflater;
@@ -81,6 +82,41 @@ public final class JdbcZlibChunks {
         }
       }
     };
+  }
+
+  @FunctionalInterface
+  public interface Writer {
+    void writeTo(OutputStream out) throws IOException;
+  }
+
+  /**
+   * Compress bounded input now, before acquiring a writer or starting a transaction.
+   * The result owns copies of full blocks but borrows buffer for the final partial block.
+   * Do not reuse buffer until the result has been written. For unbounded inputs use deflate directly.
+   */
+  public static Writer stage(byte[] buffer, Writer source) throws IOException {
+    class Blocks extends OutputStream implements Writer {
+      private final ArrayList<byte[]> full = new ArrayList<>();
+      private int tail;
+
+      @Override public void write(int b) { throw new UnsupportedOperationException(); }
+
+      @Override public void write(byte[] bytes, int offset, int length) {
+        // deflate emits the borrowed buffer from offset zero; only full blocks can be overwritten.
+        if (length == buffer.length) full.add(buffer.clone());
+        else tail = length;
+      }
+
+      @Override public void writeTo(OutputStream out) throws IOException {
+        for (byte[] block : full) out.write(block);
+        if (tail > 0) out.write(buffer, 0, tail);
+      }
+    }
+    Blocks blocks = new Blocks();
+    try (OutputStream out = deflate(blocks, buffer)) {
+      source.writeTo(out);
+    }
+    return blocks;
   }
 
   /** Read a fresh SELECT sequence, data ... ORDER BY sequence. Read to EOF for integrity checks. */

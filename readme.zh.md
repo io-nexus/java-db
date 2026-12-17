@@ -250,6 +250,8 @@ try (PreparedStatement query = db.prepareStatement("SELECT seq,data FROM parts W
 
 对于本地 SQLite，较新的 `JdbcZlibChunks.inserts(insert, 2, 3, 4)` 还会把有效字节数绑定到第 4 个参数。必须同时将写入表达式改成 `VALUES(?1,?2,CASE WHEN length(?3)=?4 THEN ?3 ELSE substr(?3,1,?4) END)`，只保存有效前缀。此方式可减少大尾块的数组复制，但驱动可见整个缓冲区。仅对可信本地数据库和专用缓冲区使用；其他情况沿用三参数版本。
 
+输入大小和并发数都有上限时，可以在进入 `JdbcSingleWriter.execute` 前用 `JdbcZlibChunks.Writer staged = JdbcZlibChunks.stage(buffer, out -> out.write(bytes));` 预压缩。在事务内绑定业务键后调用 `staged.writeTo(JdbcZlibChunks.inserts(insert, 2, 3));`。完整块暂存在内存，尾块借用 `buffer`，写完之前不能复用该数组。大文件或未知长度的流仍用上面的 `deflate`。早期 1.6.3 制品没有 `stage`，需要重新安装当前源码。
+
 ---
 
 ## 💾 缓存
